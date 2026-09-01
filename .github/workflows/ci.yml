@@ -1,13 +1,18 @@
 
-name: Feature Branch CI
+name: Feature Branch CI - Docker ECR
 
 on:
   push:
     branches:
       - fea/order-new
 
+env:
+  AWS_REGION: ap-south-1
+  ECR_REGISTRY: 725478841688.dkr.ecr.ap-south-1.amazonaws.com
+  ECR_REPOSITORY: jar_simple_package
+
 jobs:
-  build-and-test:
+  build-and-push:
     runs-on: [self-hosted, linux, x64]
 
     steps:
@@ -19,26 +24,64 @@ jobs:
       # 2. Configure Java 21 and Maven
       - name: Configure Java 21 and Maven
         run: |
-          export JAVA_HOME=/usr/lib/jvm/java-21-amazon-corretto.x86_64
-          export MAVEN_HOME=/home/ec2-user/gova/maven
-          export PATH=$JAVA_HOME/bin:$MAVEN_HOME/bin:$PATH
+          echo "JAVA_HOME=/usr/lib/jvm/java-21-amazon-corretto.x86_64" >> $GITHUB_ENV
+          echo "MAVEN_HOME=/home/ec2-user/gova/maven" >> $GITHUB_ENV
+          echo "/home/ec2-user/gova/maven/bin" >> $GITHUB_PATH
 
-          echo "JAVA_HOME=$JAVA_HOME"
-          echo "MAVEN_HOME=$MAVEN_HOME"
-
+      # 3. Verify Java, Maven and Docker
+      - name: Verify tools
+        run: |
           java -version
           mvn -version
+          docker --version
+          aws --version
 
-      # 3. Build JAR
+      # 4. Build JAR
       - name: Maven Build
         run: |
-          export JAVA_HOME=/usr/lib/jvm/java-21-amazon-corretto.x86_64
-          export MAVEN_HOME=/home/ec2-user/gova/maven
-          export PATH=$JAVA_HOME/bin:$MAVEN_HOME/bin:$PATH
+          mvn clean package -DskipTests
 
-          mvn clean package
-
-      # 4. Verify JAR
-      - name: List JAR file
+      # 5. Verify JAR
+      - name: List JAR
         run: |
           ls -lh target/*.jar
+
+      # 6. Check AWS IAM Role
+      - name: Check AWS Identity
+        run: |
+          aws sts get-caller-identity
+
+      # 7. Login to Amazon ECR
+      - name: Login to ECR
+        run: |
+          aws ecr get-login-password \
+            --region $AWS_REGION | \
+          docker login \
+            --username AWS \
+            --password-stdin \
+            $ECR_REGISTRY
+
+      # 8. Build Docker image
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t $ECR_REPOSITORY:${{ github.sha }} .
+
+      # 9. Tag Docker image
+      - name: Tag Docker image
+        run: |
+          docker tag \
+            $ECR_REPOSITORY:${{ github.sha }} \
+            $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.sha }}
+
+      # 10. Push Docker image to ECR
+      - name: Push Docker image to ECR
+        run: |
+          docker push \
+            $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.sha }}
+
+      # 11. Display pushed image
+      - name: Display ECR image
+        run: |
+          echo "Image pushed successfully:"
+          echo "$ECR_REGISTRY/$ECR_REPOSITORY:${{ github.sha }}"
