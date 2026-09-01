@@ -1,9 +1,10 @@
-name: PR Validation - Dev
+
+name: Feature Branch CI
 
 on:
-  pull_request:
+  push:
     branches:
-      - dev
+      - fea/order-new
 
 jobs:
   build-and-test:
@@ -21,7 +22,12 @@ jobs:
           java -version
           mvn -version
 
-      # 3. Build and test
+      # 3. Build JAR
       - name: Maven Build
         run: |
           mvn clean package
+
+      # 4. Verify JAR
+      - name: List JAR file
+        run: |
+          ls -lh target/*.jar
