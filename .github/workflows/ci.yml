@@ -16,15 +16,26 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # 2. Check Java and Maven
-      - name: Check Java and Maven
+      # 2. Configure Java 21 and Maven
+      - name: Configure Java 21 and Maven
         run: |
+          export JAVA_HOME=/usr/lib/jvm/java-21-amazon-corretto.x86_64
+          export MAVEN_HOME=/home/ec2-user/gova/maven
+          export PATH=$JAVA_HOME/bin:$MAVEN_HOME/bin:$PATH
+
+          echo "JAVA_HOME=$JAVA_HOME"
+          echo "MAVEN_HOME=$MAVEN_HOME"
+
           java -version
           mvn -version
 
       # 3. Build JAR
       - name: Maven Build
         run: |
+          export JAVA_HOME=/usr/lib/jvm/java-21-amazon-corretto.x86_64
+          export MAVEN_HOME=/home/ec2-user/gova/maven
+          export PATH=$JAVA_HOME/bin:$MAVEN_HOME/bin:$PATH
+
           mvn clean package
 
       # 4. Verify JAR
